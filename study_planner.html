@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Smart Study Planner - Google Calendar Style</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    :root {
+      --bg: #18191c;
+      --grid: #232428;
+      --header: #222328;
+      --text: #eaeaea;
+      --event-bg: #1976d2;
+      --event-text: #fff;
+      --time: #b0b0b0;
+      --today: #2d2e32;
+      --event-radius: 8px;
+      --modal-bg: #232428;
+      --modal-text: #eaeaea;
+      --input-bg: #18191c;
+      --input-text: #eaeaea;
+      --input-border: #444;
+      --overlay-bg: rgba(24, 25, 28, 0.97);
+    }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', Arial, sans-serif;
+      margin: 0;
+      padding: 0;
+    }
+    .container {
+      max-width: 1200px;
+      margin: 2rem auto;
+      background: var(--bg);
+      border-radius: 12px;
+      box-shadow: 0 2px 12px #0004;
+      padding: 2rem;
+    }
+    h1 {
+      text-align: center;
+      color: var(--text);
+      margin-bottom: 2rem;
+    }
+    label { display: block; margin-top: 1rem; }
+    input, select {
+      width: 100%;
+      padding: 0.5rem;
+      margin-top: 0.3rem;
+      border-radius: 6px;
+      border: 1px solid var(--input-border);
+      background: var(--input-bg);
+      color: var(--input-text);
+    }
+    button {
+      margin-top: 1.5rem;
+      padding: 0.7rem 2rem;
+      background: #1976d2;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+    button:hover { background: #1565c0; }
+    .calendar-container {
+      margin-top: 2rem;
+      overflow-x: auto;
+      background: var(--bg);
+      border-radius: 12px;
+      box-shadow: 0 2px 12px #0002;
+      padding-bottom: 1rem;
+    }
+    .calendar-grid {
+      display: grid;
+      grid-template-columns: 70px repeat(7, 1fr);
+      /* 70px for time, 1fr for each day */
+      grid-auto-rows: 48px;
+      border: 1px solid var(--grid);
+      border-radius: 8px;
+      min-width: 900px;
+      background: var(--bg);
+      position: relative;
+    }
+    .calendar-date-row {
+      grid-column: 2 / span 7;
+      display: contents;
+    }
+    .calendar-date-cell {
+      background: var(--header);
+      color: var(--text);
+      font-weight: 600;
+      text-align: center;
+      border-bottom: 1px solid var(--grid);
+      font-size: 1.08rem;
+      padding: 0.5em 0 0.2em 0;
+    }
+    .calendar-header {
+      background: var(--header);
+      color: var(--text);
+      font-weight: 500;
+      text-align: center;
+      border-bottom: 1px solid var(--grid);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      min-width: 0;
+    }
+    .calendar-time {
+      background: var(--bg);
+      color: var(--time);
+      text-align: right;
+      font-size: 0.95rem;
+      border-right: 1px solid var(--grid);
+      border-bottom: 1px solid var(--grid);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 8px;
+      font-weight: 500;
+    }
+    .calendar-cell {
+      border-right: 1px solid var(--grid);
+      border-bottom: 1px solid var(--grid);
+      background: var(--bg);
+      position: relative;
+      overflow: visible;
+    }
+    .calendar-cell:last-child { border-right: none; }
+    .event-block {
+      position: absolute;
+      left: 8px;
+      right: 8px;
+      top: 4px;
+      background: var(--event-bg);
+      color: var(--event-text);
+      border-radius: var(--event-radius);
+      padding: 6px 10px;
+      font-size: 0.98rem;
+      box-shadow: 0 2px 8px #0003;
+      z-index: 3;
+      min-height: 36px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .event-block:hover {
+      background: #1565c0;
+    }
+    .calendar-now-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: rgba(255, 0, 0, 0.35);
+      z-index: 10;
+      pointer-events: none;
+    }
+    .calendar-break-block {
+      position: absolute;
+      left: 8px;
+      right: 8px;
+      background: #e57373;
+      color: #fff;
+      border-radius: var(--event-radius);
+      padding: 4px 10px;
+      font-size: 0.93rem;
+      opacity: 0.25;
+      z-index: 2;
+      min-height: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+    @media (max-width: 1100px) {
+      .container { padding: 1rem; }
+      .calendar-grid { font-size: 0.9rem; }
+    }
+    /* Login/Signup Modal Styles */
+    .modal-overlay {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: var(--overlay-bg);
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal {
+      background: var(--modal-bg);
+      padding: 2rem 2.5rem;
+      border-radius: 12px;
+      box-shadow: 0 2px 16px #0008;
+      min-width: 320px;
+      max-width: 90vw;
+      color: var(--modal-text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .modal h2 {
+      margin-bottom: 1.2rem;
+      color: var(--modal-text);
+    }
+    .modal label {
+      margin-top: 1rem;
+      align-self: flex-start;
+      color: var(--modal-text);
+    }
+    .modal input {
+      width: 100%;
+      padding: 0.5rem;
+      margin-top: 0.3rem;
+      border-radius: 6px;
+      border: 1px solid var(--input-border);
+      background: var(--input-bg);
+      color: var(--input-text);
+    }
+    .modal button {
+      margin-top: 1.5rem;
+      padding: 0.7rem 2rem;
+      background: #1976d2;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+    .modal button:hover { background: #1565c0; }
+    .modal .switch-link {
+      margin-top: 1rem;
+      color: #90caf9;
+      cursor: pointer;
+      font-size: 0.98em;
+      text-decoration: underline;
+    }
+    .modal .error {
+      color: #ff5252;
+      margin-top: 0.7rem;
+      font-size: 0.97em;
+    }
+  </style>
+</head>
+<body>
+  <div id="topRightBtns" style="position:fixed;top:24px;right:36px;z-index:1100;display:flex;gap:16px;align-items:center;">
+    <button id="themeToggleBtn" title="Toggle light/dark mode" style="background:none;border:none;font-size:2em;cursor:pointer;color:#fff;line-height:1;width:44px;height:44px;display:flex;align-items:center;justify-content:center;">
+      <span id="themeIcon"></span>
+    </button>
+    <button id="signOutBtn" style="display:none;background:#232428;color:#fff;border:none;padding:0.6em 1.3em;border-radius:6px;font-size:1em;box-shadow:0 2px 8px #0003;cursor:pointer;">Sign Out</button>
+  </div>
+  <div id="authModal" class="modal-overlay" style="display: flex;">
+    <div class="modal" id="modalContent">
+      <!-- Content will be injected by JS -->
+    </div>
+  </div>
+  <div class="container" id="mainContainer" style="display:none;">
+    <h1>Smart Study Planner</h1>
+    <form id="plannerForm">
+      <label>Subjects (comma separated):</label>
+      <input type="text" id="subjects" placeholder="e.g. Math, History, Biology" required>
+      <label>Goals (per subject, comma separated):</label>
+      <input type="text" id="goals" placeholder="e.g. 10 chapters, 5 essays, 8 chapters" required>
+      <label>Deadlines (one per subject):</label>
+      <div id="deadlineInputs"></div>
+      <label>Study Method:</label>
+      <select id="method">
+        <option value="normal">Normal</option>
+        <option value="pomodoro">Pomodoro (25/5)</option>
+        <option value="spaced">Spaced Repetition</option>
+      </select>
+      <button type="submit">Generate Schedule</button>
+    </form>
+    <div class="calendar-container" id="calendarContainer"></div>
+  </div>
+  <script>
+    function parseInput(str) {
+      return str.split(',').map(s => s.trim());
+    }
+    function daysBetween(date1, date2) {
+      const d1 = new Date(date1), d2 = new Date(date2);
+      return Math.max(1, Math.ceil((d2 - d1) / (1000 * 60 * 60 * 24)));
+    }
+    function getNextNDates(n) {
+      const dates = [];
+      let d = new Date();
+      for (let i = 0; i < n; i++) {
+        dates.push(new Date(d.getFullYear(), d.getMonth(), d.getDate() + i));
+      }
+      return dates;
+    }
+
+    // Accepts a custom weekStart date (defaults to current week)
+    function getCurrentWeekDates(weekStartDate = null) {
+      let weekStart;
+      if (weekStartDate) {
+        weekStart = new Date(weekStartDate);
+      } else {
+        const today = new Date();
+        const dayOfWeek = today.getDay(); // 0 (Sun) - 6 (Sat)
+        weekStart = new Date(today.getFullYear(), today.getMonth(), today.getDate() - dayOfWeek);
+      }
+      const dates = [];
+      for (let i = 0; i < 7; i++) {
+        dates.push(new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + i));
+      }
+      return dates;
+    }
+    function formatDate(d) {
+      return d.toISOString().slice(0, 10);
+    }
+    function getDayName(d) {
+      return d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' });
+    }
+    function isToday(date) {
+      const today = new Date();
+      return date.getDate() === today.getDate() &&
+             date.getMonth() === today.getMonth() &&
+             date.getFullYear() === today.getFullYear();
+    }
+
+    // Accepts a weekStartDate for navigation
+    function generateSessions(subjects, goals, deadlines, method, weekStartDate = null) {
+      const today = new Date();
+      let sessions = [];
+      let maxDays = 0;
+
+      let subjectPlans = subjects.map((subject, i) => {
+        const goal = parseInt(goals[i]);
+        const deadline = new Date(deadlines[i]);
+        const daysLeft = daysBetween(today, deadline);
+        if (daysLeft > maxDays) maxDays = daysLeft;
+        return { subject, goal, deadline, daysLeft };
+      });
+
+      let dates = getCurrentWeekDates(weekStartDate);
+      const startHour = 8, endHour = 22;
+      let timeSlots = [];
+      for (let h = startHour; h < endHour; h++) timeSlots.push(h);
+
+      subjectPlans.forEach((plan, idx) => {
+        // All blocks for a subject go on the first available day (today or first in week)
+        let weekDates = getCurrentWeekDates(weekStartDate);
+        let firstDayIdx = 0;
+        // Find the first day that is today or after today and before or on the deadline
+        const today = new Date();
+        today.setHours(0,0,0,0);
+        for (let i = 0; i < weekDates.length; i++) {
+          let dateObj = weekDates[i];
+          if (dateObj >= today && dateObj <= plan.deadline) {
+            firstDayIdx = i;
+            break;
+          }
+        }
+        let dateObj = weekDates[firstDayIdx];
+        let date = formatDate(dateObj);
+        let startHour = 9;
+        let sessionDuration = 60; // 1 hour per block by default
+        if (method === "pomodoro") sessionDuration = 25;
+        if (method === "spaced") sessionDuration = 40;
+        let sessionsToday = [];
+        for (let u = 0; u < plan.goal; u++) {
+          let hour = startHour + u;
+          let session = {
+            date,
+            hour,
+            minute: 0,
+            subject: plan.subject,
+            units: 1,
+            duration: sessionDuration,
+            method
+          };
+          sessionsToday.push(session);
+        }
+        sessions = sessions.concat(sessionsToday);
+      });
+
+      return { sessions, dates, startHour, endHour };
+    }
+
+    function renderCalendar({ sessions, dates, startHour, endHour }) {
+      const grid = document.createElement('div');
+      grid.className = 'calendar-grid';
+
+      // First row: empty cell (for time col) + date cells
+      const emptyDateCell = document.createElement('div');
+      emptyDateCell.style.background = 'var(--header)';
+      emptyDateCell.style.borderBottom = '1px solid var(--grid)';
+      grid.appendChild(emptyDateCell);
+      dates.forEach(d => {
+        const dateCell = document.createElement('div');
+        dateCell.className = 'calendar-date-cell';
+        dateCell.textContent = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+        grid.appendChild(dateCell);
+      });
+
+      // For each hour, create a row: time label + cells for each day
+      for (let h = startHour; h < endHour; h++) {
+        // Time label
+        const timeLabel = document.createElement('div');
+        timeLabel.className = 'calendar-time';
+        let hour12 = h === 0 ? 12 : (h > 12 ? h - 12 : h);
+        let ampm = h < 12 ? 'AM' : 'PM';
+        timeLabel.textContent = `${hour12} ${ampm}`;
+        grid.appendChild(timeLabel);
+
+        // Cells for each day at this hour
+        dates.forEach((d, dayIdx) => {
+          const cell = document.createElement('div');
+          cell.className = 'calendar-cell';
+          cell.style.height = '48px';
+          cell.style.position = 'relative';
+
+          let daySessions = sessions.filter(s => s.date === formatDate(d) && s.hour === h);
+          daySessions.forEach(session => {
+            if (session.break) {
+              // Render break block
+              let blockHeight = (session.duration / 60) * 44;
+              const block = document.createElement('div');
+              block.className = 'calendar-break-block';
+              block.style.height = `${blockHeight}px`;
+              block.innerHTML = session.type === 'lunch' ? 'Lunch Break' : 'Break';
+              cell.appendChild(block);
+            } else {
+              let blockHeight = (session.duration / 60) * 44; // 44px for 60min, fits in 48px cell
+              const block = document.createElement('div');
+              block.className = 'event-block';
+              block.style.height = `${blockHeight}px`;
+              block.innerHTML = `<strong>${session.subject}</strong>
+                <span style=\"font-size:0.95em;\">${session.units} unit(s), ${session.duration} min</span>`;
+              cell.appendChild(block);
+            }
+          });
+
+          // Draw the current time line if this is today and the current hour
+          const now = new Date();
+          if (
+            isToday(d) &&
+            h <= now.getHours() &&
+            h + 1 > now.getHours()
+          ) {
+            // Calculate the position of the line within the cell
+            const minutes = now.getMinutes();
+            const percent = minutes / 60;
+            const line = document.createElement('div');
+            line.className = 'calendar-now-line';
+            line.style.top = `${percent * 44}px`;
+            cell.appendChild(line);
+          }
+
+          grid.appendChild(cell);
+        });
+      }
+      return grid;
+    }
+
+    // --- AUTH LOGIC ---
+    function validateEmail(email) {
+      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    }
+    function validatePassword(pw) {
+      return pw.length >= 8;
+    }
+    function showAuthScreen(mode = 'login', error = '') {
+      document.getElementById('authModal').style.display = 'flex';
+      const modal = document.getElementById('modalContent');
+      modal.innerHTML = `
+        <h2>${mode === 'login' ? 'Login' : 'Sign Up'}</h2>
+        <form id="authForm">
+          <label>Email:</label>
+          <input type="email" id="authEmail" required autocomplete="username">
+          <label>Password:</label>
+          <input type="password" id="authPassword" required minlength="8" autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}">
+          <button type="submit">${mode === 'login' ? 'Login' : 'Sign Up'}</button>
+          <div class="switch-link" id="switchAuth">${mode === 'login' ? 'No account? Sign Up' : 'Already have an account? Login'}</div>
+          ${error ? `<div class="error">${error}</div>` : ''}
+        </form>
+      `;
+      document.getElementById('switchAuth').onclick = () => showAuthScreen(mode === 'login' ? 'signup' : 'login');
+      document.getElementById('authForm').onsubmit = function(e) {
+        e.preventDefault();
+        const email = document.getElementById('authEmail').value.trim();
+        const pw = document.getElementById('authPassword').value;
+        if (!validateEmail(email)) {
+          showAuthScreen(mode, 'Please enter a valid email address.');
+          return;
+        }
+        if (!validatePassword(pw)) {
+          showAuthScreen(mode, 'Password must be at least 8 characters.');
+          return;
+        }
+        if (mode === 'signup') {
+          if (localStorage.getItem('user_' + email)) {
+            showAuthScreen('signup', 'Email already registered. Please login.');
+            return;
+          }
+          localStorage.setItem('user_' + email, JSON.stringify({ email, pw }));
+          localStorage.setItem('currentUser', email);
+          finishAuth();
+        } else {
+          const user = localStorage.getItem('user_' + email);
+          if (!user) {
+            showAuthScreen('login', 'No account found. Please sign up.');
+            return;
+          }
+          const { pw: storedPw } = JSON.parse(user);
+          if (pw !== storedPw) {
+            showAuthScreen('login', 'Incorrect password.');
+            return;
+          }
+          localStorage.setItem('currentUser', email);
+          finishAuth();
+        }
+      };
+    }
+    function finishAuth() {
+      document.getElementById('authModal').style.display = 'none';
+      document.getElementById('mainContainer').style.display = '';
+      document.getElementById('signOutBtn').style.display = '';
+    }
+    document.getElementById('signOutBtn').onclick = function() {
+      localStorage.removeItem('currentUser');
+      document.getElementById('mainContainer').style.display = 'none';
+      document.getElementById('signOutBtn').style.display = 'none';
+      showAuthScreen('login');
+    };
+    // On load, check if user is logged in
+    window.addEventListener('DOMContentLoaded', () => {
+      const currentUser = localStorage.getItem('currentUser');
+      if (currentUser && localStorage.getItem('user_' + currentUser)) {
+        finishAuth();
+      } else {
+        showAuthScreen('login');
+      }
+    });
+
+    document.getElementById('plannerForm').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const subjects = parseInput(document.getElementById('subjects').value);
+      const goals = parseInput(document.getElementById('goals').value);
+      // Gather deadlines from date pickers
+      let deadlines = [];
+      for (let i = 0; i < subjects.length; i++) {
+        const val = document.getElementById(`deadline_date_${i}`)?.value;
+        if (!val) {
+          document.getElementById('calendarContainer').innerHTML = "<p style='color:red;'>Please enter all deadlines.</p>";
+          return;
+        }
+        deadlines.push(val);
+      }
+      const method = document.getElementById('method').value;
+
+      if (subjects.length !== goals.length || subjects.length !== deadlines.length) {
+        document.getElementById('calendarContainer').innerHTML = "<p style='color:red;'>Please enter the same number of subjects, goals, and deadlines.</p>";
+        return;
+      }
+
+      const { sessions, dates, startHour, endHour } = generateSessions(subjects, goals, deadlines, method);
+
+      lastFormState = { subjects, goals, deadlines, method };
+      currentWeekStart = getCurrentWeekDates()[0];
+      renderCalendarWithNav({ sessions, dates, startHour, endHour });
+    });
+
+    // --- DEADLINE CALENDAR PICKERS ---
+    function updateDeadlineInputs() {
+      const subjects = parseInput(document.getElementById('subjects').value);
+      const container = document.getElementById('deadlineInputs');
+      container.innerHTML = '';
+      subjects.forEach((subj, i) => {
+        const label = document.createElement('label');
+        label.textContent = `Deadline for ${subj || 'Subject ' + (i+1)}:`;
+        const input = document.createElement('input');
+        input.type = 'date';
+        input.required = true;
+        input.id = `deadline_date_${i}`;
+        input.style.marginBottom = '0.5em';
+        container.appendChild(label);
+        container.appendChild(input);
+      });
+    }
+    document.getElementById('subjects').addEventListener('input', updateDeadlineInputs);
+    window.addEventListener('DOMContentLoaded', () => {
+      updateDeadlineInputs();
+    });
+
+    // --- THEME LOGIC ---
+    const lightTheme = {
+      '--bg': '#fff',
+      '--grid': '#e0e0e0',
+      '--header': '#e3e4e8',
+      '--text': '#232428',
+      '--event-bg': '#1976d2',
+      '--event-text': '#fff',
+      '--time': '#555',
+      '--today': '#cfd8dc',
+      '--event-radius': '8px',
+      '--modal-bg': '#fff',
+      '--modal-text': '#232428',
+      '--input-bg': '#f5f6fa',
+      '--input-text': '#232428',
+      '--input-border': '#bbb',
+      '--overlay-bg': '#fff',
+    };
+    const darkTheme = {
+      '--bg': '#18191c',
+      '--grid': '#232428',
+      '--header': '#222328',
+      '--text': '#eaeaea',
+      '--event-bg': '#1976d2',
+      '--event-text': '#fff',
+      '--time': '#b0b0b0',
+      '--today': '#2d2e32',
+      '--event-radius': '8px',
+      '--modal-bg': '#232428',
+      '--modal-text': '#eaeaea',
+      '--input-bg': '#18191c',
+      '--input-text': '#eaeaea',
+      '--input-border': '#444',
+      '--overlay-bg': 'rgba(24, 25, 28, 0.97)',
+    };
+    function setTheme(theme) {
+      const root = document.documentElement;
+      const themeVars = theme === 'light' ? lightTheme : darkTheme;
+      for (const key in themeVars) {
+        root.style.setProperty(key, themeVars[key]);
+      }
+      // Change icon to SVG outline
+      const iconSpan = document.getElementById('themeIcon');
+      const btn = document.getElementById('themeToggleBtn');
+      if (iconSpan) {
+        if (theme === 'light') {
+          // Sun outline SVG
+          iconSpan.innerHTML = `<svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="14" r="6"/><line x1="14" y1="2" x2="14" y2="5"/><line x1="14" y1="23" x2="14" y2="26"/><line x1="2" y1="14" x2="5" y2="14"/><line x1="23" y1="14" x2="26" y2="14"/><line x1="5.64" y1="5.64" x2="7.76" y2="7.76"/><line x1="20.24" y1="20.24" x2="22.36" y2="22.36"/><line x1="5.64" y1="22.36" x2="7.76" y2="20.24"/><line x1="20.24" y1="7.76" x2="22.36" y2="5.64"/></svg>`;
+          if (btn) btn.style.color = '#232428';
+        } else {
+          // Moon outline SVG
+          iconSpan.innerHTML = `<svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 18.5A10 10 0 0 1 9.5 6c0-.2 0-.4.02-.6a.5.5 0 0 0-.7-.5A11 11 0 1 0 22.9 19.18a.5.5 0 0 0-.5-.68c-.13.01-.27.02-.4.02Z"/></svg>`;
+          if (btn) btn.style.color = '#fff';
+        }
+      }
+    }
+    function toggleTheme() {
+      const current = localStorage.getItem('theme') || 'dark';
+      const next = current === 'dark' ? 'light' : 'dark';
+      localStorage.setItem('theme', next);
+      setTheme(next);
+    }
+    // On load, set theme
+    window.addEventListener('DOMContentLoaded', () => {
+      setTheme(localStorage.getItem('theme') || 'dark');
+    });
+    // Theme toggle button event
+    document.getElementById('themeToggleBtn').onclick = toggleTheme;
+
+    // --- CALENDAR NAVIGATION ---
+    let lastFormState = null;
+    let currentWeekStart = null;
+
+    function renderCalendarWithNav(sessionsData) {
+      const container = document.getElementById('calendarContainer');
+      container.innerHTML = '';
+      // Navigation buttons
+      const navDiv = document.createElement('div');
+      navDiv.style.display = 'flex';
+      navDiv.style.justifyContent = 'space-between';
+      navDiv.style.alignItems = 'center';
+      navDiv.style.marginBottom = '1em';
+      const prevBtn = document.createElement('button');
+      prevBtn.textContent = '← Previous Week';
+      prevBtn.style.padding = '0.5em 1.2em';
+      prevBtn.style.fontSize = '1em';
+      prevBtn.style.borderRadius = '6px';
+      prevBtn.style.border = 'none';
+      prevBtn.style.background = '#1976d2';
+      prevBtn.style.color = '#fff';
+      prevBtn.style.cursor = 'pointer';
+      prevBtn.style.marginRight = '1em';
+      const nextBtn = document.createElement('button');
+      nextBtn.textContent = 'Next Week →';
+      nextBtn.style.padding = '0.5em 1.2em';
+      nextBtn.style.fontSize = '1em';
+      nextBtn.style.borderRadius = '6px';
+      nextBtn.style.border = 'none';
+      nextBtn.style.background = '#1976d2';
+      nextBtn.style.color = '#fff';
+      nextBtn.style.cursor = 'pointer';
+      navDiv.appendChild(prevBtn);
+      navDiv.appendChild(nextBtn);
+      container.appendChild(navDiv);
+      // Calendar
+      container.appendChild(renderCalendar(sessionsData));
+      // Button events
+      prevBtn.onclick = () => {
+        if (!currentWeekStart) currentWeekStart = getCurrentWeekDates()[0];
+        const prevWeek = new Date(currentWeekStart);
+        prevWeek.setDate(prevWeek.getDate() - 7);
+        currentWeekStart = prevWeek;
+        rerenderCalendarForCurrentWeek();
+      };
+      nextBtn.onclick = () => {
+        if (!currentWeekStart) currentWeekStart = getCurrentWeekDates()[0];
+        const nextWeek = new Date(currentWeekStart);
+        nextWeek.setDate(nextWeek.getDate() + 7);
+        currentWeekStart = nextWeek;
+        rerenderCalendarForCurrentWeek();
+      };
+    }
+
+    function rerenderCalendarForCurrentWeek() {
+      if (!lastFormState) return;
+      const { subjects, goals, deadlines, method } = lastFormState;
+      const sessionsData = generateSessions(subjects, goals, deadlines, method, currentWeekStart);
+      renderCalendarWithNav(sessionsData);
+    }
+  </script>
+</body>
+</html>
+ 
